@@ -166,7 +166,7 @@ MQTT_PASSWORD = "test123456"
 DB_FILE = "messages.db"
 
 # 分包缓存超时（秒）
-PACKET_TIMEOUT = 60
+PACKET_TIMEOUT = 3600
 
 # ================== 日志配置 ==================
 
@@ -187,12 +187,12 @@ def init_db():
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            from_card TEXT NOT NULL,
             group_id INTEGER NOT NULL,
             start_time INTEGER NOT NULL,
-            compressed BLOB NOT NULL,
-            created_at INTEGER NOT NULL
-        )
+            compressed BLOB NOT NULL
+        );
+
+
     """)
     conn.commit()
     conn.close()
@@ -232,7 +232,7 @@ def on_full_frame(group_id: int, frame: bytes, meta: dict):
 
     # ========= 业务解析（只做这一步） =========
     start_time = frame[0]          # 时间字节
-    compressed_data = frame[1:]    # 压缩数据
+    compressed_data = frame    # 压缩数据
 
     logging.info(
         f"GID={group_id} 解析完成: "
@@ -245,23 +245,20 @@ def on_full_frame(group_id: int, frame: bytes, meta: dict):
     cursor = conn.cursor()
 
     cursor.execute(
-        """
-        INSERT INTO messages (
-            from_card,
-            group_id,
-            start_time,
-            compressed,
-            created_at
-        ) VALUES (?, ?, ?, ?, ?)
-        """,
+    """
+    INSERT INTO messages (
+        group_id,
+        start_time,
+        compressed
+    ) VALUES (?, ?, ?)
+    """,
         (
-            meta.get("from", ""),
             group_id,
             start_time,
-            sqlite3.Binary(compressed_data),
-            int(time.time())
+            sqlite3.Binary(compressed_data)
         )
     )
+
 
     conn.commit()
     conn.close()
